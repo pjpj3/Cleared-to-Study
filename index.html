@@ -52,7 +52,7 @@ footer{background:var(--navy);color:#cfe0ec;padding:32px 0;font-size:.9rem}
 [hidden]{display:none!important}.badge.off{background:#b45309}
 .tabs{display:flex;gap:8px;margin:16px 0 0}.tabs button{background:none;border:2px solid var(--line);color:var(--ink);padding:8px 18px;border-radius:4px;font:600 .95rem Montserrat;cursor:pointer}.tabs button.on{background:var(--gold);border-color:var(--gold);color:#1b1500}
 .msg{background:var(--alt);border-left:4px solid var(--gold);padding:12px 16px;margin:0 0 16px;border-radius:4px}
-td button{margin:2px 4px 2px 0}.sm2{font-size:.85rem;padding:6px 10px}</style></head>
+td button{margin:2px 4px 2px 0}.acts{display:flex;gap:14px;flex-wrap:wrap;margin-top:10px}.sm2{font-size:.85rem;padding:6px 10px}</style></head>
 <body>
 <div class="top"><div class="wrap"><a class="logo" href="#top">CLEARED TO STUDY</a>
 <nav><a class="keep" href="#plans" id="nPlans">Plans</a><a class="keep" href="#auth" id="nLogin">Log in</a><a class="keep" href="#" id="nDash" hidden>Dashboard</a><a class="keep" href="#" id="nAdmin" hidden>Admin</a><a class="keep" href="#" id="nOut" hidden>Log out</a></nav></div></div>
@@ -130,12 +130,19 @@ function parseKDR(text){
   agg[key].got+=+r[2];agg[key].max+=+r[3]});
  return order.map(k=>{const a=agg[k];a.lost=Math.round((a.max-a.got)*100)/100;a.pct=a.max?Math.round(a.got/a.max*100):100;return a})}
 function shuf(a){a=a.slice();for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a}
-function allocate(weak,pool,n){const take={},sel=[];weak.forEach(w=>{take[w.key]=0;pool[w.key]=shuf(pool[w.key]||[])});
- for(let c=0;c<n;c++){let best=null,bs=-1;weak.forEach(w=>{if(take[w.key]<pool[w.key].length){const s=w.lost/(take[w.key]+1);if(s>bs){bs=s;best=w}}});if(!best)break;take[best.key]++}
- weak.forEach(w=>{for(let i=0;i<take[w.key];i++)sel.push(pool[w.key][i])});return{questions:shuf(sel),take}}
+function fill(list,pool,n,take){let added=0;for(let c=0;c<n;c++){let best=null,bs=-1;list.forEach(w=>{if(take[w.key]<pool[w.key].length){const s=w.lost/(take[w.key]+1);if(s>bs){bs=s;best=w}}});if(!best)break;take[best.key]++;added++}return added}
+function buildExam(weak,strong,pool,n){
+ Object.keys(pool).forEach(k=>{pool[k]=shuf(pool[k])});
+ weak.concat(strong).forEach(w=>{if(!pool[w.key])pool[w.key]=[]});
+ const keys=Object.keys(pool),take={};keys.forEach(k=>{take[k]=n==='max'?pool[k].length:0});
+ if(n!=='max'){const sl=shuf(strong).map(s=>({key:s.key,lost:1})),wq=weak.length?(sl.length?Math.round(n*0.75):n):0;
+  let used=fill(weak,pool,wq,take);used+=fill(sl,pool,n-used,take);if(used<n)fill(weak,pool,n-used,take)}
+ const out=[];shuf(keys.filter(k=>take[k]>0)).forEach(k=>{pool[k].slice(0,take[k]).forEach(q=>out.push(q))});
+ return{questions:out,take}}
 function makeExamHtml(tpl,list){const m=DRE.exec(tpl),json=JSON.stringify(list).replace(/</g,'\\u003c');
  let h=tpl.slice(0,m.index)+m[1]+json+'<\/script>'+tpl.slice(m.index+m[0].length);
- h=h.replace(/(<h1[^>]*>)[^<]*/,(a,b)=>b+'Custom exam: your weak topics').replace(/(<title>)[^<]*/,(a,b)=>b+'Custom exam');return h}
+ h=h.replace(/(<h1[^>]*>)[^<]*/,(a,b)=>b+'Custom exam: your weak topics').replace(/(<title>)[^<]*/,(a,b)=>b+'Custom exam')
+  .replace(/<label class="f"><input type="checkbox" id="sh">[^<]*<\/label>/,'<input type="checkbox" id="sh" hidden>');return h}
 async function pdfText(file){pdfjsLib.GlobalWorkerOptions.workerSrc='https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
  const pdf=await pdfjsLib.getDocument({data:await file.arrayBuffer()}).promise;let out='';
  for(let n=1;n<=pdf.numPages;n++){const items=(await(await pdf.getPage(n)).getTextContent()).items.filter(i=>i.str.trim());
@@ -147,21 +154,20 @@ function renderKdr(paid){const c=$('kdrcard');
  $('kdr').onchange=async e=>{const f=e.target.files[0],o=$('kdrout');if(!f)return;o.textContent='Reading your report…';KDR=null;
   try{KDR=parseKDR(await pdfText(f))}catch(x){o.textContent='We could not open that file. Please choose the PDF report.';return}
   if(!KDR.length){o.textContent='We could not find any topics in that file. Please use the original PDF report, not a photo or screenshot.';return}
-  const weak=KDR.filter(t=>t.lost>0).sort((a,b)=>a.pct-b.pct||b.lost-a.lost);
-  if(!weak.length){o.textContent='Great news: you scored 100% on every topic in this report.';return}
-  o.innerHTML='<p>Found <b>'+KDR.length+'</b> topics. You lost marks on <b>'+weak.length+'</b>:</p><div style="overflow-x:auto"><table>'+weak.map(w=>'<tr><td>'+esc(w.key)+'</td><td>'+esc(w.name)+'</td><td style="text-align:right">'+w.pct+'%</td></tr>').join('')+'</table></div><div class="row" style="margin-top:16px"><label for="kn">Questions</label><select id="kn" style="width:auto"><option>20</option><option selected>40</option><option>60</option><option>100</option></select><button class="btn" id="kgo">Build my exam</button></div><p class="note" id="kmsg" style="margin-top:10px"></p>';
+  const weak=KDR.filter(t=>t.lost>0).sort((a,b)=>a.pct-b.pct||b.lost-a.lost),strong=KDR.filter(t=>t.lost===0);
+  o.innerHTML='<p>Found <b>'+KDR.length+'</b> topics. '+(weak.length?'You lost marks on <b>'+weak.length+'</b>, and these get the most questions:':'You scored 100% on every topic, so we will build a mixed revision exam.')+'</p>'+(weak.length?'<div style="overflow-x:auto"><table>'+weak.map(w=>'<tr><td>'+esc(w.key)+'</td><td>'+esc(w.name)+'</td><td style="text-align:right">'+w.pct+'%</td></tr>').join('')+'</table></div>':'')+'<p class="note" style="margin-top:12px">Topics you got right are included too, with fewer questions. Questions from the same topic come one after another, and the topics come in random order.</p><div class="row" style="margin-top:16px"><label for="kn">Questions</label><select id="kn" style="width:auto"><option value="60">60</option><option value="100">100</option><option value="max">Maximum (all questions)</option></select><button class="btn" id="kgo">Build my exam</button></div><p class="note" style="margin-top:10px"><b>Tip:</b> choose <b>Maximum</b> for the best chance of passing the real exam. It covers every question in the bank, so nothing catches you out.</p><p class="note" id="kmsg" style="margin-top:10px"></p>';
   $('kgo').onclick=async()=>{const b=$('kgo'),msg=$('kmsg');b.disabled=true;msg.textContent='Building your exam…';
-   try{const pre=new Set(weak.map(w=>w.key.slice(0,3))),banks=BANKS.filter(x=>pre.has(x.title.slice(0,3)));
+   try{const pre=new Set(KDR.map(w=>w.key.slice(0,3))),banks=BANKS.filter(x=>pre.has(x.title.slice(0,3)));
     if(!banks.length){msg.textContent='We do not have a question bank for these subjects yet.';b.disabled=false;return}
     let tpl=null;const pool={};
     for(const bk of banks){const{data,error}=await sb.rpc('get_content',{p_id:bk.id,p_session:sid,p_kind:'bank'});
      if(error||!data){if(await checkSession())msg.textContent='You do not have access to build this exam.';b.disabled=false;return}
      const m=DRE.exec(data.data);if(!m)continue;if(!tpl)tpl=data.data;
      JSON.parse(m[2]).forEach(q=>{if(q.a>=0&&q.o&&q.o.length>1&&q.t){const k=q.t.split(' ')[0];(pool[k]=pool[k]||[]).push(q)}})}
-    const r=allocate(weak,pool,+$('kn').value);
-    if(!r.questions.length){msg.textContent='No questions matched your weak topics yet.';b.disabled=false;return}
-    const none=weak.filter(w=>!(pool[w.key]&&pool[w.key].length)).map(w=>w.key);
-    msg.textContent='Exam ready: '+r.questions.length+' questions from your weak topics.'+(none.length?' No questions yet for: '+none.join(', ')+'.':'');
+    const nv=$('kn').value,r=buildExam(weak,strong,pool,nv==='max'?'max':+nv);
+    if(!r.questions.length){msg.textContent='No questions matched your topics yet.';b.disabled=false;return}
+    const none=weak.filter(w=>!pool[w.key].length).map(w=>w.key);
+    msg.textContent='Exam ready: '+r.questions.length+' questions.'+(none.length?' No questions yet for: '+none.join(', ')+'.':'');
     openViewer('Custom exam',{type:'html',data:makeExamHtml(tpl,r.questions)})}
    catch(x){msg.textContent='Something went wrong: '+x.message}b.disabled=false}}}
 const MSG='Your account was opened on another device, so you were signed out here.';
@@ -174,7 +180,7 @@ async function dash(){const paid=isPaid();
  $('payinfo').hidden=paid;$('ref').textContent=me.email;
  const{data:b}=await sb.from('banks').select('*').order('sort').order('title');BANKS=b||[];renderKdr(paid);
  $('banks').innerHTML=(b||[]).map(x=>{const at='data-b="'+esc(x.id)+'" data-t="'+esc(x.title)+'"';
-  const a=paid?'<button class="btn sm" data-k="bank" '+at+'>Question bank</button>'+(x.has_notes?' <button class="btn sm" data-k="notes" '+at+'>Notes</button>':''):'<span class="note">Locked until payment</span>';
+  const a=paid?'<div class="acts"><button class="btn sm" data-k="bank" '+at+'>Question bank</button>'+(x.has_notes?'<button class="btn sm" data-k="notes" '+at+'>Notes</button>':'')+'</div>':'<span class="note">Locked until payment</span>';
   return '<div class="card"><h3>'+esc(x.title)+'</h3><p class="note">Question bank'+(x.has_notes?' and notes':'')+'</p>'+a+'</div>'}).join('')||'<p class="note">No subjects yet.</p>'}
 $('banks').onclick=async e=>{const b=e.target.closest('button[data-b]');if(!b||b.disabled)return;const id=b.dataset.b,t=b.dataset.t,k=b.dataset.k;
  const old=b.textContent;b.textContent='Loading…';
