@@ -85,7 +85,9 @@ td button{margin:2px 4px 2px 0}.sm2{font-size:.85rem;padding:6px 10px}</style></
 <table><tr><td>Amount</td><td>N$250 per month</td></tr><tr><td>eWallet number</td><td><strong>+264 85 772 5399</strong></td></tr><tr><td>Name</td><td>Cleared to Study Admin</td></tr><tr><td>Reference</td><td>Your sign-up email (shown above)</td></tr></table>
 <p style="margin-top:14px">After paying, email your proof of payment to <strong>clearedtostudyadmin@gmail.com</strong>. We switch your access on once we confirm it.</p>
 <p class="note" style="margin-top:12px">Payment is by eWallet only (no bank transfer or pay-to-cell). Only pay to the details shown here. We never ask for card numbers or banking passwords.</p></div>
-<h2 style="margin-top:36px">Subjects</h2><div class="grid" id="banks"></div></div></section></div>
+<h2 style="margin-top:36px">Subjects</h2><div class="grid" id="banks"></div>
+<h2 style="margin-top:44px">Custom exam from your report</h2><p class="sub">Upload your knowledge deficiency report (PDF). We build a practice exam from the topics you lost marks on, using all our question banks. Your report is read on your own device and is not uploaded or stored.</p>
+<div class="card" id="kdrcard" style="margin-top:20px"></div></div></section></div>
 
 <div id="admin" hidden><section><div class="wrap"><h2>Admin</h2><h3 style="margin-top:20px">Students</h3><div style="overflow-x:auto"><table id="stu"></table></div>
 <h3 style="margin-top:32px">Question banks</h3><div style="overflow-x:auto"><table id="bl"></table></div>
@@ -94,6 +96,7 @@ td button{margin:2px 4px 2px 0}.sm2{font-size:.85rem;padding:6px 10px}</style></
 <footer><div class="wrap">Cleared to Study. Built for student pilots in Namibia.</div></footer>
 <div id="viewer" role="dialog" aria-label="Question bank"><div class="bar2"><strong id="vt">Question bank</strong><button class="btn sm" id="vx">Close</button></div><iframe id="fr" title="Question bank"></iframe></div>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
 <script>
 const sb=supabase.createClient('https://luczpcprehrmiaelhfpg.supabase.co','sb_publishable_PkTWC-r_gy9PS1mDvm6dAw_l7813EwB');
 const $=id=>document.getElementById(id);
@@ -114,6 +117,53 @@ async function enter(user,fresh){
  me=p;if(fresh)await claim();else{try{sid=localStorage.getItem('cts_sid')}catch(e){}if(!sid)await claim()}
  try{await dash()}catch(x){await out('Dashboard error: '+x.message);return}show('dash');clearInterval(poll);
  poll=setInterval(()=>{if(me)checkSession()},8000)}
+let BANKS=[],KDR=null;
+const DRE=/(<script[^>]*id="d"[^>]*>)([\s\S]*?)<\/script>/;
+function parseKDR(text){
+ text=text.replace(/LPLUS TestStudio\S*\s+Print date\s+\S+\s+Page\s+\d+\/\d+/g,' ');
+ const cut=text.search(/\bTotal\s+\d+\s+[\d.]+\s+[\d.]+\s+[\d.]+/);if(cut>0)text=text.slice(0,cut);
+ const ms=[...text.matchAll(/(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.\d{1,3}(?=\s)/g)],agg={},order=[];
+ ms.forEach((m,k)=>{const chunk=text.slice(m.index+m[0].length,k+1<ms.length?ms[k+1].index:text.length);
+  const all=[...chunk.matchAll(/(\d+)\s+(\d+\.\d\d)\s+(\d+\.\d\d)\s+(\d+\.\d\d)/g)];if(!all.length)return;const r=all[all.length-1];
+  const key=('00'+m[1]).slice(-3)+'.'+m[2]+'.'+m[3];
+  if(!agg[key]){agg[key]={key,name:chunk.replace(r[0],' ').replace(/\s+/g,' ').trim(),got:0,max:0};order.push(key)}
+  agg[key].got+=+r[2];agg[key].max+=+r[3]});
+ return order.map(k=>{const a=agg[k];a.lost=Math.round((a.max-a.got)*100)/100;a.pct=a.max?Math.round(a.got/a.max*100):100;return a})}
+function shuf(a){a=a.slice();for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a}
+function allocate(weak,pool,n){const take={},sel=[];weak.forEach(w=>{take[w.key]=0;pool[w.key]=shuf(pool[w.key]||[])});
+ for(let c=0;c<n;c++){let best=null,bs=-1;weak.forEach(w=>{if(take[w.key]<pool[w.key].length){const s=w.lost/(take[w.key]+1);if(s>bs){bs=s;best=w}}});if(!best)break;take[best.key]++}
+ weak.forEach(w=>{for(let i=0;i<take[w.key];i++)sel.push(pool[w.key][i])});return{questions:shuf(sel),take}}
+function makeExamHtml(tpl,list){const m=DRE.exec(tpl),json=JSON.stringify(list).replace(/</g,'\\u003c');
+ let h=tpl.slice(0,m.index)+m[1]+json+'</script>'+tpl.slice(m.index+m[0].length);
+ h=h.replace(/(<h1[^>]*>)[^<]*/,(a,b)=>b+'Custom exam: your weak topics').replace(/(<title>)[^<]*/,(a,b)=>b+'Custom exam');return h}
+async function pdfText(file){pdfjsLib.GlobalWorkerOptions.workerSrc='https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+ const pdf=await pdfjsLib.getDocument({data:await file.arrayBuffer()}).promise;let out='';
+ for(let n=1;n<=pdf.numPages;n++){const items=(await(await pdf.getPage(n)).getTextContent()).items.filter(i=>i.str.trim());
+  items.sort((a,b)=>Math.abs(b.transform[5]-a.transform[5])>3?b.transform[5]-a.transform[5]:a.transform[4]-b.transform[4]);out+=items.map(i=>i.str).join(' ')+' '}
+ return out}
+function renderKdr(paid){const c=$('kdrcard');
+ if(!paid){c.innerHTML='<p class="note">Available once your subscription is active.</p>';return}
+ c.innerHTML='<label for="kdr">Knowledge deficiency report (PDF)</label><input id="kdr" type="file" accept="application/pdf"><div id="kdrout" style="margin-top:16px"></div>';
+ $('kdr').onchange=async e=>{const f=e.target.files[0],o=$('kdrout');if(!f)return;o.textContent='Reading your report…';KDR=null;
+  try{KDR=parseKDR(await pdfText(f))}catch(x){o.textContent='We could not open that file. Please choose the PDF report.';return}
+  if(!KDR.length){o.textContent='We could not find any topics in that file. Please use the original PDF report, not a photo or screenshot.';return}
+  const weak=KDR.filter(t=>t.lost>0).sort((a,b)=>a.pct-b.pct||b.lost-a.lost);
+  if(!weak.length){o.textContent='Great news: you scored 100% on every topic in this report.';return}
+  o.innerHTML='<p>Found <b>'+KDR.length+'</b> topics. You lost marks on <b>'+weak.length+'</b>:</p><div style="overflow-x:auto"><table>'+weak.map(w=>'<tr><td>'+esc(w.key)+'</td><td>'+esc(w.name)+'</td><td style="text-align:right">'+w.pct+'%</td></tr>').join('')+'</table></div><div class="row" style="margin-top:16px"><label for="kn">Questions</label><select id="kn" style="width:auto"><option>20</option><option selected>40</option><option>60</option><option>100</option></select><button class="btn" id="kgo">Build my exam</button></div><p class="note" id="kmsg" style="margin-top:10px"></p>';
+  $('kgo').onclick=async()=>{const b=$('kgo'),msg=$('kmsg');b.disabled=true;msg.textContent='Building your exam…';
+   try{const pre=new Set(weak.map(w=>w.key.slice(0,3))),banks=BANKS.filter(x=>pre.has(x.title.slice(0,3)));
+    if(!banks.length){msg.textContent='We do not have a question bank for these subjects yet.';b.disabled=false;return}
+    let tpl=null;const pool={};
+    for(const bk of banks){const{data,error}=await sb.rpc('get_content',{p_id:bk.id,p_session:sid,p_kind:'bank'});
+     if(error||!data){if(await checkSession())msg.textContent='You do not have access to build this exam.';b.disabled=false;return}
+     const m=DRE.exec(data.data);if(!m)continue;if(!tpl)tpl=data.data;
+     JSON.parse(m[2]).forEach(q=>{if(q.a>=0&&q.o&&q.o.length>1&&q.t){const k=q.t.split(' ')[0];(pool[k]=pool[k]||[]).push(q)}})}
+    const r=allocate(weak,pool,+$('kn').value);
+    if(!r.questions.length){msg.textContent='No questions matched your weak topics yet.';b.disabled=false;return}
+    const none=weak.filter(w=>!(pool[w.key]&&pool[w.key].length)).map(w=>w.key);
+    msg.textContent='Exam ready: '+r.questions.length+' questions from your weak topics.'+(none.length?' No questions yet for: '+none.join(', ')+'.':'');
+    openViewer('Custom exam',{type:'html',data:makeExamHtml(tpl,r.questions)})}
+   catch(x){msg.textContent='Something went wrong: '+x.message}b.disabled=false}}}
 const MSG='Your account was opened on another device, so you were signed out here.';
 const isPaid=()=>!!me.paid_until&&me.paid_until>=today();
 async function checkSession(){const{data:ok}=await sb.rpc('session_ok',{p_session:sid});if(ok===false){out(MSG);return false}return true}
@@ -122,7 +172,7 @@ async function dash(){const paid=isPaid();
  $('wel').textContent='Welcome, '+(me.full_name||me.email);
  $('stat').innerHTML=paid?'<span class="badge">Active until '+esc(me.paid_until)+'</span>':'<span class="badge off">Not subscribed</span>';
  $('payinfo').hidden=paid;$('ref').textContent=me.email;
- const{data:b}=await sb.from('banks').select('*').order('sort').order('title');
+ const{data:b}=await sb.from('banks').select('*').order('sort').order('title');BANKS=b||[];renderKdr(paid);
  $('banks').innerHTML=(b||[]).map(x=>{const at='data-b="'+esc(x.id)+'" data-t="'+esc(x.title)+'"';
   const a=paid?'<button class="btn sm" data-k="bank" '+at+'>Question bank</button>'+(x.has_notes?' <button class="btn sm" data-k="notes" '+at+'>Notes</button>':''):'<span class="note">Locked until payment</span>';
   return '<div class="card"><h3>'+esc(x.title)+'</h3><p class="note">Question bank'+(x.has_notes?' and notes':'')+'</p>'+a+'</div>'}).join('')||'<p class="note">No subjects yet.</p>'}
