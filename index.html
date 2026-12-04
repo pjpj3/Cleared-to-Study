@@ -134,7 +134,7 @@ function allocate(weak,pool,n){const take={},sel=[];weak.forEach(w=>{take[w.key]
  for(let c=0;c<n;c++){let best=null,bs=-1;weak.forEach(w=>{if(take[w.key]<pool[w.key].length){const s=w.lost/(take[w.key]+1);if(s>bs){bs=s;best=w}}});if(!best)break;take[best.key]++}
  weak.forEach(w=>{for(let i=0;i<take[w.key];i++)sel.push(pool[w.key][i])});return{questions:shuf(sel),take}}
 function makeExamHtml(tpl,list){const m=DRE.exec(tpl),json=JSON.stringify(list).replace(/</g,'\\u003c');
- let h=tpl.slice(0,m.index)+m[1]+json+'</script>'+tpl.slice(m.index+m[0].length);
+ let h=tpl.slice(0,m.index)+m[1]+json+'<\/script>'+tpl.slice(m.index+m[0].length);
  h=h.replace(/(<h1[^>]*>)[^<]*/,(a,b)=>b+'Custom exam: your weak topics').replace(/(<title>)[^<]*/,(a,b)=>b+'Custom exam');return h}
 async function pdfText(file){pdfjsLib.GlobalWorkerOptions.workerSrc='https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
  const pdf=await pdfjsLib.getDocument({data:await file.arrayBuffer()}).promise;let out='';
