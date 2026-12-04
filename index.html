@@ -80,9 +80,11 @@ td button{margin:2px 4px 2px 0}.sm2{font-size:.85rem;padding:6px 10px}</style></
 </div></section></div>
 
 <div id="dash" hidden><section><div class="wrap"><h2 id="wel"></h2><p id="stat"></p>
-<div class="pay show" id="payinfo"><h3>Activate your access</h3><p style="margin-top:10px">Pay with this reference, then send proof of payment to <strong>your@email.com</strong>:</p><div class="ref" id="ref"></div>
-<table><tr><td>Monthly subscription</td><td>N$250</td></tr><tr><td>eWallet number</td><td>0XX XXX XXXX <span class="note">(add yours)</span></td></tr><tr><td>Bank and account</td><td>Account details <span class="note">(add yours)</span></td></tr></table>
-<p class="note" style="margin-top:12px">We switch your access on once we confirm your payment. Only pay to the details shown here.</p></div>
+<div class="pay show" id="payinfo"><h3>Activate your access</h3>
+<p style="margin-top:10px">Send <strong>N$250</strong> by <strong>eWallet</strong> to the number below. Use your sign-up email as the payment reference, so we can match your payment quickly:</p><div class="ref" id="ref"></div>
+<table><tr><td>Amount</td><td>N$250 per month</td></tr><tr><td>eWallet number</td><td><strong>+264 85 772 5399</strong></td></tr><tr><td>Name</td><td>Cleared to Study Admin</td></tr><tr><td>Reference</td><td>Your sign-up email (shown above)</td></tr></table>
+<p style="margin-top:14px">After paying, email your proof of payment to <strong>clearedtostudyadmin@gmail.com</strong>. We switch your access on once we confirm it.</p>
+<p class="note" style="margin-top:12px">Payment is by eWallet only (no bank transfer or pay-to-cell). Only pay to the details shown here. We never ask for card numbers or banking passwords.</p></div>
 <h2 style="margin-top:36px">Subjects</h2><div class="grid" id="banks"></div></div></section></div>
 
 <div id="admin" hidden><section><div class="wrap"><h2>Admin</h2><h3 style="margin-top:20px">Students</h3><div style="overflow-x:auto"><table id="stu"></table></div>
@@ -119,7 +121,7 @@ document.addEventListener('visibilitychange',()=>{if(!document.hidden&&me)checkS
 async function dash(){const paid=isPaid();
  $('wel').textContent='Welcome, '+(me.full_name||me.email);
  $('stat').innerHTML=paid?'<span class="badge">Active until '+esc(me.paid_until)+'</span>':'<span class="badge off">Not subscribed</span>';
- $('payinfo').hidden=paid;$('ref').textContent=refFor(me);
+ $('payinfo').hidden=paid;$('ref').textContent=me.email;
  const{data:b}=await sb.from('banks').select('*').order('sort').order('title');
  $('banks').innerHTML=(b||[]).map(x=>{const at='data-b="'+esc(x.id)+'" data-t="'+esc(x.title)+'"';
   const a=paid?'<button class="btn sm" data-k="bank" '+at+'>Question bank</button>'+(x.has_notes?' <button class="btn sm" data-k="notes" '+at+'>Notes</button>':''):'<span class="note">Locked until payment</span>';
