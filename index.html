@@ -68,11 +68,11 @@ td button{margin:2px 4px 2px 0}.sm2{font-size:.85rem;padding:6px 10px}</style></
 </svg>
 <div class="in"><h1>Pass your ground exams first time</h1>
 <p class="tag">Question banks | Mock exams | Study notes</p>
-<div class="go"><a class="btn" href="#auth">Join for N$80 a month</a><a class="btn line" href="#plans">See plans</a></div></div>
+<div class="go"><a class="btn" href="#auth">Join for N$250 a month</a><a class="btn line" href="#plans">See plans</a></div></div>
 </header>
 <section class="alt" id="plans"><div class="wrap"><h2>Plans</h2><p class="sub">Pay by eWallet or bank transfer. We switch your access on once we confirm your payment.</p>
-<div class="grid"><div class="card"><h3>Monthly</h3><div class="price">N$80 <small>/ month</small></div><ul class="tick"><li>All question banks</li><li>Go back to any question</li><li>One device at a time</li></ul></div>
-<div class="card best"><h3>Full term</h3><div class="price">N$210 <small>/ 3 months</small></div><ul class="tick"><li>Everything in Monthly</li><li>Save N$30</li></ul></div></div></div></section>
+<div class="grid"><div class="card"><h3>Monthly</h3><div class="price">N$250 <small>/ month</small></div><ul class="tick"><li>All question banks</li><li>Notes for each subject</li><li>Go back to any question</li><li>One device at a time</li></ul></div>
+</div></div></section>
 <section id="auth"><div class="wrap"><div class="msg" id="gmsg" hidden></div><h2>Your account</h2>
 <div class="tabs"><button id="tSign" class="on">Sign up</button><button id="tLog">Log in</button></div>
 <form id="fSign" novalidate><div><label for="sn">Full name</label><input id="sn" autocomplete="name"></div><div><label for="se">Email</label><input id="se" type="email" autocomplete="email"></div><div><label for="sp">Password (8+ characters)</label><input id="sp" type="password" autocomplete="new-password"></div><div class="err" id="sE" role="alert"></div><button class="btn" type="submit">Create account</button></form>
@@ -81,13 +81,13 @@ td button{margin:2px 4px 2px 0}.sm2{font-size:.85rem;padding:6px 10px}</style></
 
 <div id="dash" hidden><section><div class="wrap"><h2 id="wel"></h2><p id="stat"></p>
 <div class="pay show" id="payinfo"><h3>Activate your access</h3><p style="margin-top:10px">Pay with this reference, then send proof of payment to <strong>your@email.com</strong>:</p><div class="ref" id="ref"></div>
-<table><tr><td>Monthly</td><td>N$80</td></tr><tr><td>Full term (3 months)</td><td>N$210</td></tr><tr><td>eWallet number</td><td>0XX XXX XXXX <span class="note">(add yours)</span></td></tr><tr><td>Bank and account</td><td>Account details <span class="note">(add yours)</span></td></tr></table>
+<table><tr><td>Monthly subscription</td><td>N$250</td></tr><tr><td>eWallet number</td><td>0XX XXX XXXX <span class="note">(add yours)</span></td></tr><tr><td>Bank and account</td><td>Account details <span class="note">(add yours)</span></td></tr></table>
 <p class="note" style="margin-top:12px">We switch your access on once we confirm your payment. Only pay to the details shown here.</p></div>
-<h2 style="margin-top:36px">Question banks</h2><div class="grid" id="banks"></div></div></section></div>
+<h2 style="margin-top:36px">Subjects</h2><div class="grid" id="banks"></div></div></section></div>
 
 <div id="admin" hidden><section><div class="wrap"><h2>Admin</h2><h3 style="margin-top:20px">Students</h3><div style="overflow-x:auto"><table id="stu"></table></div>
 <h3 style="margin-top:32px">Question banks</h3><div style="overflow-x:auto"><table id="bl"></table></div>
-<form id="fUp" style="margin-top:20px"><div><label for="ui">Bank ID (letters, no spaces, e.g. airframe)</label><input id="ui"></div><div><label for="ut">Title</label><input id="ut"></div><div><label for="uf">Question bank .html file</label><input id="uf" type="file" accept=".html"></div><div class="err" id="uE" role="alert"></div><button class="btn" type="submit">Upload bank</button></form></div></section></div>
+<form id="fUp" style="margin-top:20px"><div><label for="ui">Bank ID (letters, no spaces, e.g. airframe)</label><input id="ui"></div><div><label for="ut">Title</label><input id="ut"></div><div><label for="uf">Question bank .html file</label><input id="uf" type="file" accept=".html"></div><div><label for="un">Notes file for this subject (optional, .pdf or .html)</label><input id="un" type="file" accept=".pdf,.html"></div><div class="err" id="uE" role="alert"></div><button class="btn" type="submit">Upload bank</button></form></div></section></div>
 
 <footer><div class="wrap">Cleared to Study. Built for student pilots in Namibia.</div></footer>
 <div id="viewer" role="dialog" aria-label="Question bank"><div class="bar2"><strong id="vt">Question bank</strong><button class="btn sm" id="vx">Close</button></div><iframe id="fr" title="Question bank"></iframe></div>
@@ -104,25 +104,37 @@ const refFor=p=>'CTS-'+((p.full_name||p.email||'X').trim().split(/\s+/).pop().to
 function show(v){['guest','dash','admin'].forEach(x=>$(x).hidden=x!==v);
  const li=!!me;$('nPlans').hidden=li;$('nLogin').hidden=li;$('nDash').hidden=!li;$('nAdmin').hidden=!(li&&me.is_admin);$('nOut').hidden=!li;scrollTo(0,0)}
 async function claim(){const{data}=await sb.rpc('claim_session');sid=data;try{localStorage.setItem('cts_sid',sid)}catch(e){}}
-async function out(msg){clearInterval(poll);try{localStorage.removeItem('cts_sid')}catch(e){}await sb.auth.signOut();me=null;sid=null;
+async function out(msg){closeViewer();clearInterval(poll);try{localStorage.removeItem('cts_sid')}catch(e){}await sb.auth.signOut();me=null;sid=null;
  const g=$('gmsg');g.hidden=!msg;g.textContent=msg||'';show('guest');if(msg){$('tLog').click();g.scrollIntoView({block:'center'})}}
 async function enter(user,fresh){
  let p,pe;try{const r=await sb.from('profiles').select('*').eq('id',user.id).single();p=r.data;pe=r.error}catch(x){pe=x}
  if(!p){await out('We could not load your profile: '+(pe&&pe.message?pe.message:'no profile found for this account')+'. Please send this message to the site owner.');return}
  me=p;if(fresh)await claim();else{try{sid=localStorage.getItem('cts_sid')}catch(e){}if(!sid)await claim()}
  try{await dash()}catch(x){await out('Dashboard error: '+x.message);return}show('dash');clearInterval(poll);
- poll=setInterval(async()=>{const{data}=await sb.rpc('session_ok',{p_session:sid});if(data===false)out('Your account was opened on another device, so you were signed out here.')},20000)}
-async function dash(){const paid=!!me.paid_until&&me.paid_until>=today();
+ poll=setInterval(()=>{if(me)checkSession()},8000)}
+const MSG='Your account was opened on another device, so you were signed out here.';
+const isPaid=()=>!!me.paid_until&&me.paid_until>=today();
+async function checkSession(){const{data:ok}=await sb.rpc('session_ok',{p_session:sid});if(ok===false){out(MSG);return false}return true}
+document.addEventListener('visibilitychange',()=>{if(!document.hidden&&me)checkSession()});
+async function dash(){const paid=isPaid();
  $('wel').textContent='Welcome, '+(me.full_name||me.email);
- $('stat').innerHTML=paid?'<span class="badge">Active until '+esc(me.paid_until)+'</span>':'<span class="badge off">Not active yet</span>';
+ $('stat').innerHTML=paid?'<span class="badge">Active until '+esc(me.paid_until)+'</span>':'<span class="badge off">Not subscribed</span>';
  $('payinfo').hidden=paid;$('ref').textContent=refFor(me);
  const{data:b}=await sb.from('banks').select('*').order('sort').order('title');
- $('banks').innerHTML=(b||[]).map(x=>'<div class="card"><h3>'+esc(x.title)+'</h3><p class="note">Practice with instant feedback.</p><button class="btn sm" data-b="'+esc(x.id)+'" data-t="'+esc(x.title)+'"'+(paid?'':' disabled')+'>'+(paid?'Open question bank':'Locked until payment')+'</button></div>').join('')||'<p class="note">No question banks yet.</p>'}
-$('banks').onclick=async e=>{const b=e.target.closest('button[data-b]');if(!b||b.disabled)return;b.textContent='Loading…';
- const{data,error}=await sb.rpc('get_bank',{p_id:b.dataset.b,p_session:sid});
- if(error||!data){const{data:ok}=await sb.rpc('session_ok',{p_session:sid});if(ok===false){out('Your account was opened on another device, so you were signed out here.')}else{alert('Your access is not active. If you have paid, please wait for us to confirm.');await dash()}return}
- $('vt').textContent=b.dataset.t;$('fr').srcdoc=data;$('viewer').classList.add('open');document.body.style.overflow='hidden';b.textContent='Open question bank'};
-$('vx').onclick=()=>{$('viewer').classList.remove('open');$('fr').srcdoc='';document.body.style.overflow=''};
+ $('banks').innerHTML=(b||[]).map(x=>{const at='data-b="'+esc(x.id)+'" data-t="'+esc(x.title)+'"';
+  const a=paid?'<button class="btn sm" data-k="bank" '+at+'>Question bank</button>'+(x.has_notes?' <button class="btn sm" data-k="notes" '+at+'>Notes</button>':''):'<span class="note">Locked until payment</span>';
+  return '<div class="card"><h3>'+esc(x.title)+'</h3><p class="note">Question bank'+(x.has_notes?' and notes':'')+'</p>'+a+'</div>'}).join('')||'<p class="note">No subjects yet.</p>'}
+$('banks').onclick=async e=>{const b=e.target.closest('button[data-b]');if(!b||b.disabled)return;const id=b.dataset.b,t=b.dataset.t,k=b.dataset.k;
+ const old=b.textContent;b.textContent='Loading…';
+ const{data,error}=await sb.rpc('get_content',{p_id:id,p_session:sid,p_kind:k});b.textContent=old;
+ if(error||!data){if(await checkSession()){alert('You do not have access to this. If you have paid, please wait for us to confirm.');await dash()}return}
+ openViewer(t+(k==='notes'?' (notes)':''),data)};
+let blobUrl=null;
+function openViewer(t,c){$('vt').textContent=t;const f=$('fr');
+ if(c.type==='pdf'){const bin=atob(c.data),a=new Uint8Array(bin.length);for(let i=0;i<bin.length;i++)a[i]=bin.charCodeAt(i);blobUrl=URL.createObjectURL(new Blob([a],{type:'application/pdf'}));f.removeAttribute('srcdoc');f.src=blobUrl}else f.srcdoc=c.data;
+ $('viewer').classList.add('open');document.body.style.overflow='hidden'}
+function closeViewer(){$('viewer').classList.remove('open');const f=$('fr');f.removeAttribute('srcdoc');f.src='about:blank';if(blobUrl){URL.revokeObjectURL(blobUrl);blobUrl=null}document.body.style.overflow=''}
+$('vx').onclick=closeViewer;
 $('tSign').onclick=()=>{$('fSign').hidden=false;$('fLog').hidden=true;$('tSign').className='on';$('tLog').className=''};
 $('tLog').onclick=()=>{$('fSign').hidden=true;$('fLog').hidden=false;$('tLog').className='on';$('tSign').className=''};
 $('fSign').onsubmit=async e=>{e.preventDefault();const n=$('sn').value.trim(),em=$('se').value.trim(),pw=$('sp').value,er=$('sE');
@@ -146,8 +158,9 @@ $('stu').onclick=async e=>{const b=e.target.closest('button[data-p]');if(!b)retu
 $('bl').onclick=async e=>{const b=e.target.closest('button[data-x]');if(!b||!confirm('Delete this bank?'))return;await sb.from('banks').delete().eq('id',b.dataset.x);await adm()};
 $('fUp').onsubmit=async e=>{e.preventDefault();const id=$('ui').value.trim().toLowerCase(),t=$('ut').value.trim(),f=$('uf').files[0],er=$('uE');
  if(!/^[a-z0-9-]+$/.test(id)||!t||!f)return er.textContent='Fill in an ID (letters, numbers, dashes), a title and choose the file.';
- er.textContent='Uploading…';const html=await f.text();
- let r=await sb.from('banks').upsert({id,title:t});if(!r.error)r=await sb.from('bank_files').upsert({id,html});
+ er.textContent='Uploading…';const html=await f.text(),nf=$('un').files[0];const row={id,html};
+ if(nf){row.notes_type=/\.pdf$/i.test(nf.name)?'pdf':'html';if(row.notes_type==='pdf'){const u=new Uint8Array(await nf.arrayBuffer());let s='';for(let i=0;i<u.length;i+=8192)s+=String.fromCharCode.apply(null,u.subarray(i,i+8192));row.notes=btoa(s)}else row.notes=await nf.text()}
+ let r=await sb.from('banks').upsert(nf?{id,title:t,has_notes:true}:{id,title:t});if(!r.error)r=await sb.from('bank_files').upsert(row);
  er.textContent=r.error?r.error.message:'Uploaded.';if(!r.error){$('fUp').reset();await adm()}};
 (async()=>{const{data:{session}}=await sb.auth.getSession();if(session)await enter(session.user,false);else show('guest')})();
 </script></body></html>
