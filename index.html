@@ -105,12 +105,12 @@ function show(v){['guest','dash','admin'].forEach(x=>$(x).hidden=x!==v);
  const li=!!me;$('nPlans').hidden=li;$('nLogin').hidden=li;$('nDash').hidden=!li;$('nAdmin').hidden=!(li&&me.is_admin);$('nOut').hidden=!li;scrollTo(0,0)}
 async function claim(){const{data}=await sb.rpc('claim_session');sid=data;try{localStorage.setItem('cts_sid',sid)}catch(e){}}
 async function out(msg){clearInterval(poll);try{localStorage.removeItem('cts_sid')}catch(e){}await sb.auth.signOut();me=null;sid=null;
- const g=$('gmsg');g.hidden=!msg;g.textContent=msg||'';show('guest')}
+ const g=$('gmsg');g.hidden=!msg;g.textContent=msg||'';show('guest');if(msg){$('tLog').click();g.scrollIntoView({block:'center'})}}
 async function enter(user,fresh){
- const{data:p}=await sb.from('profiles').select('*').eq('id',user.id).single();
- if(!p){await out('We could not load your account. Please try again.');return}
+ let p,pe;try{const r=await sb.from('profiles').select('*').eq('id',user.id).single();p=r.data;pe=r.error}catch(x){pe=x}
+ if(!p){await out('We could not load your profile: '+(pe&&pe.message?pe.message:'no profile found for this account')+'. Please send this message to the site owner.');return}
  me=p;if(fresh)await claim();else{try{sid=localStorage.getItem('cts_sid')}catch(e){}if(!sid)await claim()}
- await dash();show('dash');clearInterval(poll);
+ try{await dash()}catch(x){await out('Dashboard error: '+x.message);return}show('dash');clearInterval(poll);
  poll=setInterval(async()=>{const{data}=await sb.rpc('session_ok',{p_session:sid});if(data===false)out('Your account was opened on another device, so you were signed out here.')},20000)}
 async function dash(){const paid=!!me.paid_until&&me.paid_until>=today();
  $('wel').textContent='Welcome, '+(me.full_name||me.email);
@@ -132,7 +132,7 @@ $('fSign').onsubmit=async e=>{e.preventDefault();const n=$('sn').value.trim(),em
  if(data.session)await enter(data.user,true);else{$('tLog').click();$('gmsg').hidden=false;$('gmsg').textContent='Account created. Check your email to confirm it, then log in.'}};
 $('fLog').onsubmit=async e=>{e.preventDefault();const er=$('lE');er.textContent='';
  const{data,error}=await sb.auth.signInWithPassword({email:$('le').value.trim(),password:$('lp').value});
- if(error)return er.textContent='Email or password is incorrect.';$('lp').value='';$('gmsg').hidden=true;await enter(data.user,true)};
+ if(error)return er.textContent=(/confirm/i.test(error.message)?'Please confirm your email first. ':'Email or password is incorrect. ')+'('+error.message+')';$('lp').value='';$('gmsg').hidden=true;try{await enter(data.user,true)}catch(x){er.textContent='Something went wrong: '+x.message}};
 $('nOut').onclick=e=>{e.preventDefault();out()};
 $('nDash').onclick=async e=>{e.preventDefault();await dash();show('dash')};
 $('nAdmin').onclick=async e=>{e.preventDefault();await adm();show('admin')};
